@@ -14,12 +14,51 @@
                 ifelse(is.na(b), a, a + b)))
 }
 
+# Columns that say which filing a row is: the end of the period the return
+# covers, when the IRS received the filing, and the IRS id of the filing.
+.DAF_FILING_COLS <- c("TAX_PERIOD_END_DATE", "RETURN_TIME_STAMP", "OBJECTID")
+
+# When the IRS received a filing, as seconds since 1970, so that filings from
+# different time zones compare correctly. The CSV reader returns the column
+# as a date-time when it recognizes the format and as text when it does not,
+# so both are handled. The text form is ISO 8601 with the zone offset written
+# "-05:00"; R reads an offset as "-0500", so the colon is removed first.
+.daf_filing_time_in_seconds <- function(time_stamp) {
+  if (inherits(time_stamp, "POSIXct")) {
+    return(as.numeric(time_stamp))
+  }
+
+  offset_without_colon <- sub("([+-][0-9]{2}):([0-9]{2})$", "\\1\\2", as.character(time_stamp))
+  filed_at <- as.POSIXct(offset_without_colon, format = "%Y-%m-%dT%H:%M:%S%z", tz = "UTC")
+  return(as.numeric(filed_at))
+}
+
+# Keep one row per return, where a return is one organization and one period
+# end. An organization can file a return more than once (an original and a
+# later corrected version), and the source table carries every filing. Without
+# this step its funds and dollars are counted once per filing. The newest
+# filing is kept because it is the organization's latest word. Two returns of
+# one organization that end on different dates (a change of fiscal year) are
+# different returns and both stay.
+.daf_newest_filing_per_return <- function(df) {
+  filed_at <- .daf_filing_time_in_seconds(df$RETURN_TIME_STAMP)
+
+  # Newest first; a missing time sorts last; the filing id settles a tie.
+  newest_first <- order(-filed_at, as.character(df$OBJECTID), decreasing = c(FALSE, TRUE),
+                        na.last = TRUE, method = "radix")
+  df <- df[newest_first, , drop = FALSE]
+
+  is_older_filing <- duplicated(df[, c("EIN2", "TAX_PERIOD_END_DATE"), drop = FALSE])
+  return(df[!is_older_filing, , drop = FALSE])
+}
+
 #' Read the DAF "orgs" e-file CSV (one tax year)
 #'
 #' Source: `SD-P01-T00-ORGS-DONOR-ADVISED-FUNDS-OTH-{YYYY}.CSV`. The schedule
 #' reports DAFs and "other similar funds" as parallel column families
 #' (`*_DAF` / `*_OTH`); we collapse each metric to a single canonical column
-#' by summing the two with NA-preservation.
+#' by summing the two with NA-preservation. When an organization filed the
+#' same return more than once, only the newest filing is read.
 #'
 #' @param path local path or HTTP(S) URL to the orgs CSV.
 #' @param tax_year integer; rows where the source `TAX_YEAR` does not match
@@ -34,12 +73,14 @@ read_daf_orgs <- function(path, tax_year) {
   for (col in setdiff(.DAF_ORG_COLS, "EIN2")) {
     if (!col %in% names(df)) df[[col]] <- NA_real_
   }
-  df <- df[, .DAF_ORG_COLS, drop = FALSE]
+  for (col in setdiff(.DAF_FILING_COLS, names(df))) df[[col]] <- NA_character_
+  df <- df[, c(.DAF_ORG_COLS, .DAF_FILING_COLS), drop = FALSE]
 
   num_cols <- setdiff(.DAF_ORG_COLS, c("EIN2", "TAX_YEAR"))
   for (col in num_cols) df[[col]] <- suppressWarnings(as.numeric(df[[col]]))
   df$TAX_YEAR <- suppressWarnings(as.integer(df$TAX_YEAR))
   df <- df[!is.na(df$TAX_YEAR) & df$TAX_YEAR == tax_year, , drop = FALSE]
+  df <- .daf_newest_filing_per_return(df)
 
   tibble::tibble(
     ein           = nccsdata::nccs_normalize_ein(df$EIN2),
