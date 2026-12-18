@@ -82,3 +82,28 @@ read_daf <- function(paths) {
     read_daf_orgs(paths$orgs_url[i], paths$tax_year[i])
   }))
 }
+
+# No sponsor is known to hold close to a million donor-advised funds; the
+# largest national sponsors report a few hundred thousand. A count above this
+# is treated as a filing error to look at, not as a real count.
+DAF_IMPLAUSIBLE_FUND_COUNT <- 1000000
+
+#' List returns that report an implausible number of donor-advised funds
+#'
+#' Some organizations enter a dollar amount, or another wrong value, in the
+#' field for the number of funds. The build publishes the values as filed.
+#' This function does not change or remove anything: it lists the returns so
+#' that each build shows them, and a person can decide what to do.
+#'
+#' @param daf tibble from [read_daf], with `ein`, `tax_year`, `num_dafs` and
+#'   `value`.
+#' @param limit numeric; a count above this is listed.
+#' @return tibble with `ein`, `tax_year`, `num_dafs` and `value`, one row per
+#'   listed return, largest count first. Zero rows when none is above `limit`.
+#' @export
+daf_implausible_fund_counts <- function(daf, limit = DAF_IMPLAUSIBLE_FUND_COUNT) {
+  is_above_limit <- !is.na(daf$num_dafs) & daf$num_dafs > limit
+  listed <- daf[is_above_limit, c("ein", "tax_year", "num_dafs", "value"), drop = FALSE]
+  listed <- listed[order(-listed$num_dafs), , drop = FALSE]
+  return(listed)
+}

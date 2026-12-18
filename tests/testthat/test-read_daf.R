@@ -48,3 +48,24 @@ test_that("daf_paths returns one row per orgs year with absolute URLs", {
   expect_equal(out$tax_year, c(2022L, 2023L))
   expect_equal(out$orgs_url, c("u1", "u2"))
 })
+
+test_that("daf_implausible_fund_counts lists only counts above the limit, largest first", {
+  daf <- tibble::tibble(
+    ein      = c("11-1111111", "22-2222222", "33-3333333", "44-4444444", "55-5555555"),
+    tax_year = c(2022L, 2022L, 2021L, 2022L, 2022L),
+    num_dafs = c(350000, 2963545, 8561935, NA, 1000000),
+    value    = c(5e10, 0, 8561935, 10, 20)
+  )
+
+  listed <- daf_implausible_fund_counts(daf, limit = 1000000)
+
+  expect_equal(listed$ein, c("33-3333333", "22-2222222"))
+  expect_equal(listed$num_dafs, c(8561935, 2963545))
+  expect_named(listed, c("ein", "tax_year", "num_dafs", "value"))
+})
+
+test_that("daf_implausible_fund_counts returns no rows when every count is plausible", {
+  daf <- tibble::tibble(ein = "11-1111111", tax_year = 2022L, num_dafs = 12, value = 100)
+
+  expect_equal(nrow(daf_implausible_fund_counts(daf)), 0L)
+})
