@@ -48,7 +48,11 @@
                         na.last = TRUE, method = "radix")
   df <- df[newest_first, , drop = FALSE]
 
-  is_older_filing <- duplicated(df[, c("EIN2", "TAX_PERIOD_END_DATE"), drop = FALSE])
+  # A row with no period end cannot be matched to another filing of the same
+  # return, so it is always kept.
+  has_period_end  <- !is.na(df$TAX_PERIOD_END_DATE)
+  is_older_filing <- has_period_end &
+    duplicated(df[, c("EIN2", "TAX_PERIOD_END_DATE"), drop = FALSE])
   return(df[!is_older_filing, , drop = FALSE])
 }
 

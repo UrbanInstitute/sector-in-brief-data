@@ -159,3 +159,14 @@ test_that("two filings received at the same time: the one with the higher IRS id
 
   expect_equal(.daf_newest_filing_per_return(filings)$OBJECTID, "OID-2")
 })
+
+test_that("rows with no period end are all kept", {
+  filings <- data.frame(
+    EIN2 = c("EIN-11-1111111", "EIN-11-1111111"),
+    TAX_PERIOD_END_DATE = c(NA, NA),
+    RETURN_TIME_STAMP = c("2023-11-14T08:00:00-08:00", "2024-01-14T08:00:00-08:00"),
+    OBJECTID = c("OID-1", "OID-2")
+  )
+
+  expect_equal(nrow(.daf_newest_filing_per_return(filings)), 2L)
+})
