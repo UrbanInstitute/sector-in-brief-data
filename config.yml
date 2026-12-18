@@ -1,7 +1,7 @@
-vintage: "2026.08"
+vintage: "2026.09"
 
 inputs:
-  bmf: "s3://nccsdata/geocoding/bmf-master/merged/bmf_master_geocoded.parquet"
+  bmf: "s3://nccsdata/geocoding/unified-bmf/latest/bmf_unified_geocoded.parquet"
   # County FIPS crosswalk (produced by nccs-data-bmf via lat/lon -> Census TIGER).
   # Maps the BMF's dirty free-text geo_county to canonical Census names + FIPS +
   # a `resolution` verdict (resolved / ambiguous / unresolved). Used to
