@@ -224,6 +224,20 @@ daf <- read_daf(tibble::tibble(tax_year = daf_url_tbl$tax_year,
                                orgs_url = daf_url_tbl$orgs_local))
 message("DAF rows: ", format(nrow(daf), big.mark = ","))
 
+# Returns whose number of funds cannot be right (filing errors). They are
+# published as filed; the list is printed so that every build shows them.
+implausible_daf_counts <- daf_implausible_fund_counts(daf)
+message("DAF returns reporting more than ",
+        format(DAF_IMPLAUSIBLE_FUND_COUNT, big.mark = ",", scientific = FALSE),
+        " funds (published as filed): ", nrow(implausible_daf_counts),
+        ", holding ",
+        round(100 * sum(implausible_daf_counts$num_dafs) / sum(daf$num_dafs, na.rm = TRUE)),
+        "% of all funds counted")
+if (nrow(implausible_daf_counts) > 0L) {
+  message(paste(utils::capture.output(print(as.data.frame(implausible_daf_counts))),
+                collapse = "\n"))
+}
+
 daf_range <- cfg$year_ranges$daf
 years_daf <- seq.int(daf_range[1], daf_range[2])
 panels$daf <- build_daf(daf, org_metadata, years_daf)
