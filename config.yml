@@ -1,4 +1,4 @@
-vintage: "2026.09"
+vintage: "2026.10"
 
 inputs:
   bmf: "s3://nccsdata/geocoding/unified-bmf/latest/bmf_unified_geocoded.parquet"
