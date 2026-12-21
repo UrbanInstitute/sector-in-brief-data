@@ -19,7 +19,8 @@
                      value = 1000) {
   tibble::tibble(
     ein = ein, tax_year = as.integer(tax_year),
-    num_dafs = num, contributions = contr, grants = grants, value = value
+    num_dafs = num, contributions = contr, grants = grants, value = value,
+    has_daf = as.integer(!is.na(num) & num > 0)
   )
 }
 
@@ -61,6 +62,17 @@ test_that("build_daf counts orgs in a cell with num_dafs > 0 for Has DAF", {
   out <- build_daf(daf, .daf_org(c("A","B","C")), years = 2022L)
   expect_equal(out$`Has DAF`, 1L)
   expect_equal(out$`Number of Nonprofits`, 3L)
+})
+
+test_that("an organization whose fund count was blanked still counts as having a fund", {
+  daf <- .daf_row("A", 2022, num = NA_real_, value = 8561935)
+  daf$has_daf <- 1L
+
+  out <- build_daf(daf, .daf_org(c("A", "B")), years = 2022L)
+
+  expect_equal(out$`Has DAF`, 1L)
+  expect_true(is.na(out$`Number of DAFs`))
+  expect_equal(out$`Total Value`, 8561935)
 })
 
 test_that("build_daf groups by Year", {

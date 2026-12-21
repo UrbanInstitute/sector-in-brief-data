@@ -49,25 +49,71 @@ test_that("daf_paths returns one row per orgs year with absolute URLs", {
   expect_equal(out$orgs_url, c("u1", "u2"))
 })
 
-test_that("daf_implausible_fund_counts lists only counts above the limit, largest first", {
-  daf <- tibble::tibble(
-    ein      = c("11-1111111", "22-2222222", "33-3333333", "44-4444444", "55-5555555"),
-    tax_year = c(2022L, 2022L, 2021L, 2022L, 2022L),
-    num_dafs = c(350000, 2963545, 8561935, NA, 1000000),
-    value    = c(5e10, 0, 8561935, 10, 20)
-  )
+# One return per element. Every amount is reported in the donor-advised fund
+# columns; the "other similar funds" columns stay blank.
+.daf_returns <- function(count, contributions, grants, value) {
+  n <- length(count)
+  .write_daf_fixture(data.frame(
+    EIN2 = sprintf("EIN-%02d-0000000", seq_len(n)), TAX_YEAR = rep(2022, n),
+    SD_01_TOT_NUM_EOY_DAF = count,             SD_01_TOT_NUM_EOY_OTH = rep(NA, n),
+    SD_01_AGGREGATE_CONTR_DAF = contributions, SD_01_AGGREGATE_CONTR_OTH = rep(NA, n),
+    SD_01_AGGREGATE_GRANT_DAF = grants,        SD_01_AGGREGATE_GRANT_OTH = rep(NA, n),
+    SD_01_AGGREGATE_VALUE_EOY_DAF = value,     SD_01_AGGREGATE_VALUE_EOY_OTH = rep(NA, n)
+  ))
+}
 
-  listed <- daf_implausible_fund_counts(daf, limit = 1000000)
+test_that("a fund count that equals a dollar amount on the same return is blanked", {
+  # The first return repeats its end-of-year value as its number of funds.
+  fx <- .daf_returns(count = c(8561935, 190193), contributions = c(0, 12.6e9),
+                     grants = c(0, 10.3e9), value = c(8561935, 55.9e9))
 
-  expect_equal(listed$ein, c("33-3333333", "22-2222222"))
-  expect_equal(listed$num_dafs, c(8561935, 2963545))
-  expect_named(listed, c("ein", "tax_year", "num_dafs", "value"))
+  out <- read_daf_orgs(fx, tax_year = 2022)
+
+  expect_equal(out$num_dafs, c(NA, 190193))
+  expect_equal(out$value, c(8561935, 55.9e9))   # dollars are kept
+  expect_equal(out$has_daf, c(1L, 1L))          # still an organization with funds
 })
 
-test_that("daf_implausible_fund_counts returns no rows when every count is plausible", {
-  daf <- tibble::tibble(ein = "11-1111111", tax_year = 2022L, num_dafs = 12, value = 100)
+test_that("a large fund count with no dollars behind it is blanked", {
+  # 1: a million funds and no dollars at all. 2: many small accounts with real
+  # giving (about $3 a fund held, $22 a fund contributed). 3: $100 a fund held.
+  fx <- .daf_returns(count = c(1004412, 1543203, 2000),
+                     contributions = c(NA, 34e6, NA), grants = c(NA, 30e6, NA),
+                     value = c(NA, 5.2e6, 200000))
 
-  expect_equal(nrow(daf_implausible_fund_counts(daf)), 0L)
+  expect_equal(read_daf_orgs(fx, tax_year = 2022)$num_dafs, c(NA, 1543203, 2000))
+})
+
+test_that("a fund count under 1,000 is never blanked", {
+  fx <- .daf_returns(count = c(999, 208), contributions = c(NA, 0),
+                     grants = c(NA, 0), value = c(NA, 208))
+
+  expect_equal(read_daf_orgs(fx, tax_year = 2022)$num_dafs, c(999, 208))
+})
+
+test_that("daf_blanked_fund_counts lists each blanked return with the count as filed", {
+  fx <- .daf_returns(count = c(5700, 1004412, 12), contributions = c(0, NA, 100),
+                     grants = c(0, NA, 50), value = c(5700, NA, 9000))
+
+  listed <- daf_blanked_fund_counts(read_daf_orgs(fx, tax_year = 2022))
+
+  expect_equal(listed$num_dafs_as_filed, c(1004412, 5700))   # largest first
+  expect_equal(listed$num_dafs_blanked_reason,
+               c(DAF_BLANKED_NO_DOLLARS, DAF_BLANKED_EQUALS_DOLLARS))
+})
+
+test_that("daf_large_sponsors_absent lists a large sponsor with no return in the next year", {
+  daf <- tibble::tibble(
+    ein      = c("11-1111111", "22-2222222", "33-3333333", "22-2222222", "33-3333333"),
+    tax_year = c(2022L, 2022L, 2022L, 2023L, 2023L),
+    value    = c(55.9e9, 31.5e9, 1e6, 41e9, 1e6)
+  )
+
+  absent <- daf_large_sponsors_absent(daf, sponsors_checked = 2)
+
+  expect_equal(absent$ein, "11-1111111")
+  expect_equal(absent$tax_year, 2023L)
+  expect_equal(absent$value_year_before, 55.9e9)
 })
 
 .daf_filing_rows <- function(ein, period_end, time_stamp, num_daf, value_daf) {
@@ -133,6 +179,7 @@ test_that("the filing time is read the same from text and from a date-time", {
 
   expect_equal(.daf_filing_time_in_seconds(as_text), as.numeric(as_date_time))
   expect_equal(.daf_filing_time_in_seconds(as_date_time), as.numeric(as_date_time))
+  expect_equal(.daf_filing_time_in_seconds("2023-11-14T16:00:00Z"), as.numeric(as_date_time))
   expect_true(is.na(.daf_filing_time_in_seconds(NA_character_)))
 })
 

@@ -13,11 +13,14 @@
 #'
 #' `Number of Nonprofits` is the BMF active-window count per cell (same
 #' semantics as the number_nonprofits panel). `Has DAF` is the count of orgs
-#' in the cell with `num_dafs > 0`. The DAF Proportion view divides one by
-#' the other.
+#' in the cell that reported a fund count above zero, including those whose
+#' count the build blanked as a reporting error (ADR 0062). The DAF Proportion
+#' view divides one by the other. `Number of DAFs` adds up the counts that
+#' were kept.
 #'
 #' @param daf tibble from [read_daf] (canonical schema:
-#'   `ein`, `tax_year`, `num_dafs`, `contributions`, `grants`, `value`).
+#'   `ein`, `tax_year`, `num_dafs`, `contributions`, `grants`, `value`,
+#'   `has_daf`).
 #' @param org_metadata tibble from [build_org_metadata].
 #' @param years integer vector of tax years to keep.
 #' @return tibble with `.DAF_DIMS`, `Year` (int32), `Number of Nonprofits`
@@ -26,7 +29,7 @@
 build_daf <- function(daf, org_metadata, years) {
   stopifnot(all(c("ein", .DAF_DIMS) %in% names(org_metadata)))
   stopifnot(all(c("ein", "tax_year", "num_dafs", "contributions",
-                  "grants", "value") %in% names(daf)))
+                  "grants", "value", "has_daf") %in% names(daf)))
   years <- as.integer(years)
 
   # Denominator cells: BMF active-window counts per (Year, dim) — same shape
@@ -37,7 +40,6 @@ build_daf <- function(daf, org_metadata, years) {
   daf <- daf[!is.na(daf$tax_year) & daf$tax_year %in% years, , drop = FALSE]
   org <- org_metadata[, c("ein", .DAF_DIMS), drop = FALSE]
   joined <- dplyr::inner_join(daf, org, by = "ein")
-  joined$has_daf <- as.integer(!is.na(joined$num_dafs) & joined$num_dafs > 0)
 
   daf_agg <- joined |>
     dplyr::group_by(dplyr::across(dplyr::all_of(c(.DAF_DIMS, "tax_year")))) |>

@@ -224,17 +224,22 @@ daf <- read_daf(tibble::tibble(tax_year = daf_url_tbl$tax_year,
                                orgs_url = daf_url_tbl$orgs_local))
 message("DAF rows: ", format(nrow(daf), big.mark = ","))
 
-# Returns whose number of funds cannot be right (filing errors). They are
-# published as filed; the list is printed so that every build shows them.
-implausible_daf_counts <- daf_implausible_fund_counts(daf)
-message("DAF returns reporting more than ",
-        format(DAF_IMPLAUSIBLE_FUND_COUNT, big.mark = ",", scientific = FALSE),
-        " funds (published as filed): ", nrow(implausible_daf_counts),
+# Fund counts the build blanked as reporting errors (ADR 0062). The list is
+# printed and saved beside the downloads, so that the release note can carry it.
+blanked_daf_counts <- daf_blanked_fund_counts(daf)
+message("DAF returns whose fund count was blanked: ", nrow(blanked_daf_counts),
         ", holding ",
-        round(100 * sum(implausible_daf_counts$num_dafs) / sum(daf$num_dafs, na.rm = TRUE)),
-        "% of all funds counted")
-if (nrow(implausible_daf_counts) > 0L) {
-  message(paste(utils::capture.output(print(as.data.frame(implausible_daf_counts))),
+        round(100 * sum(blanked_daf_counts$num_dafs_as_filed) / sum(daf$num_dafs_as_filed, na.rm = TRUE)),
+        "% of all funds as filed")
+blanked_daf_counts_file <- file.path(daf_dir, "blanked_fund_counts.csv")
+utils::write.csv(blanked_daf_counts, blanked_daf_counts_file, row.names = FALSE)
+message("List saved to ", blanked_daf_counts_file)
+
+# Large sponsors with no return in the following year. Nothing is removed.
+absent_daf_sponsors <- daf_large_sponsors_absent(daf)
+message("Large DAF sponsors with no return in the following tax year: ", nrow(absent_daf_sponsors))
+if (nrow(absent_daf_sponsors) > 0L) {
+  message(paste(utils::capture.output(print(as.data.frame(absent_daf_sponsors))),
                 collapse = "\n"))
 }
 
