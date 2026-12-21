@@ -209,8 +209,13 @@ daf_dir <- file.path(cache, "daf")
 dir.create(daf_dir, recursive = TRUE, showWarnings = FALSE)
 daf_url_tbl <- daf_paths(cfg)
 
+# The download is kept in a folder named after the e-file release (the last
+# folder of the URL, for example "efile_v3_1"). Every release uses the same
+# file names, so without the folder a new release would reuse the old files.
 materialize_url <- function(url) {
-  local <- file.path(daf_dir, basename(url))
+  release_dir <- file.path(daf_dir, basename(dirname(url)))
+  dir.create(release_dir, recursive = TRUE, showWarnings = FALSE)
+  local <- file.path(release_dir, basename(url))
   if (file.exists(local)) return(local)
   status <- utils::download.file(url, local, mode = "wb", quiet = TRUE)
   if (status != 0) return(NA_character_)
