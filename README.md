@@ -21,7 +21,7 @@ per [ADR 0010](https://github.com/UrbanInstitute/nccs-contracts/blob/main/decisi
 | `number_nonprofits.parquet` | 1989–present | `Number of Nonprofits` |
 | `finances.parquet` | 1989–2024 | `Total Revenues`, `Total Expenses`, `Total Assets`, `Total Benefits` |
 | `pf_grants.parquet` | 1989–2024 | `Total Contributions` |
-| `daf.parquet` | 2020–2024 | `Number of Nonprofits`, `Number of DAFs`, `Total Contributions`, `Total Grants`, `Total Value`, `Has DAF` |
+| `daf.parquet` | 2021–2023 | `Number of Nonprofits`, `Number of DAFs`, `Total Contributions`, `Total Grants`, `Total Value`, `Has DAF` |
 | `nested_geographies.csv` | static | `Census State`, `Census County`, `Metro/Micro Area`, `Census Region` |
 | `data_dictionary.parquet` | static | per-(file, column) descriptions |
 | `_manifest.json` | per-vintage | sha256, row counts, input ETags, git SHA |
